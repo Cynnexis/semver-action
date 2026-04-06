@@ -1,0 +1,507 @@
+---
+# Cynnexis/semver-action
+#
+# This action bumps automatically the version of your project from your workflow.
+
+name: SemVer Action
+description: This action bumps automatically the version of your project from your workflow.
+
+inputs:
+
+  ###############
+  ### Version ###
+  ###############
+
+  action:
+    description: The action to perform. Available actions are "bump" (default), "overwrite" and "nothing".
+    required: false
+    default: bump
+
+  level:
+    description: The level of the SemVer to bump.
+    required: false
+    default: patch
+
+  overwrite:
+    description: Value of the new version. Honored only if `action` is set to "overwrite".
+    required: false
+    default: ''
+
+  first-version:
+    description: The first version to consider in case there are no pre-existing versions.
+    required: false
+    default: '1.0.0'
+
+  dry-run:
+    description: If true, all sensitive operations will be mocked.
+    required: false
+    default: 'true'
+
+  ######################
+  ### Version Source ###
+  ######################
+
+  version-source:
+    description: The source of where the current version is stored. It can be "semver-tags" (default), "file" or "value".
+    required: false
+    default: semver-tags
+
+  version-source-tags-semver-pattern:
+    description: The pattern to filter the tags to only get the semver ones. It is honored only if `version-source` is set to "semver-tags".
+    required: false
+    default: ^v?\d+\.\d+\.\d+([_.-][a-zA-Z0-9_.+-]+)?$
+
+  version-source-file:
+    description: File where the current version is stored. It is required to set if `version-source` is set to "file".
+    required: false
+    default: ''
+
+  version-source-value:
+    description: Value of the current version. It is required to set if `version-source` is set to "value".
+    required: false
+    default: ''
+
+  ####################
+  ### Node Package ###
+  ####################
+
+  update-package-json:
+    description: If true, the package.json and package-lock.json files will be updated to set the new version. If no such files exist, it will be ignored.
+    required: false
+    default: 'true'
+
+  package-json-path:
+    description: Path to the package.json path. Its lock file will be assumed to be in the same directory.
+    required: false
+    default: package.json
+
+  ##################
+  ### Git Commit ###
+  ##################
+
+  git-commit-changes:
+    description: If true, and that there are changes in the repositories (after updating the package.json file or caused by the drop-in scripts), the action will create a new commit from the changes. Note that the commit will be performed in the current branch.
+    required: false
+    default: 'false'
+
+  git-commit-title:
+    description: The commit title. You can use the placeholder `%s` to specify the new version.
+    required: false
+    default: 'chore: bump version'
+
+  git-commit-description:
+    description: The commit description. You can use the placeholder `%s` to specify the new version.
+    required: false
+    default: | # markdown
+      - %s created from $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+      - [skip ci]
+
+  git-commit-add-paths:
+    description: The paths to add to the git index, separated by a white-space.
+    required: false
+    default: .
+
+  git-commit-skip-hooks:
+    description: If true, the git hooks will be ignored when committing.
+    required: false
+    default: 'false'
+
+  git-commit-push:
+    description: If true, the created commit will be pushed to the remote branch.
+    required: false
+    default: 'true'
+
+  ###############
+  ### Git Tag ###
+  ###############
+
+  create-git-tag:
+    description: If true, the project will be tagged with the new version.
+    required: false
+    default: 'false'
+
+  git-tag-force-creation:
+    description: If true, the git tag creation will be forced, meaning that any existing tag with the same name will be removed. This is a destructive operation!
+    required: false
+    default: 'false'
+
+  git-tag-format:
+    description: If `git-tag` is true, you can specify here the format of the tag, with `%s` being the placeholder holding the new version value.
+    required: false
+    default: 'v%s'
+
+  git-tag-message:
+    description: If `git-tag` is true, you can specify here the message of the tag, with `%s` being the placeholder holding the new version value.
+    required: false
+    default: | # markdown
+      %s
+
+      Created from $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+
+  git-tag-push:
+    description: If true, the created tag will be pushed to the origin.
+    required: false
+    default: 'true'
+
+  ######################
+  ### GitHub Release ###
+  ######################
+
+  create-github-release:
+    description: If true, a new GitHub Release will be created with the new tag. Ignored if `create-git-tag` is false.
+    required: false
+    default: 'false'
+
+  github-release-force-creation:
+    description: If true, the action will first search if a GitHub Release associated with the same tag exists, and if it does, it will remove it before creating the new GitHub Release. This is a destructive operation!
+    required: false
+    default: 'false'
+
+  github-release-generate-notes:
+    description: 'If true, the new GitHub Release name and description will be generated automatically using the GitHub REST API endpoint `repos/OWNER/REPO/releases/generate-notes`. Setting `github-release-name` or `github-release-body` with this parameter set to true will override the automatically-generated content. Fore more information please refer to: https://docs.github.com/en/rest/releases/releases?apiVersion=2026-03-10#generate-release-notes-content-for-a-release'
+    required: false
+    default: 'true'
+
+  github-release-generate-notes-previous-tag-name:
+    description: The previous tag name to generate the release notes automatically and compare the versions.
+    required: false
+    default: ''
+
+  github-release-generate-notes-configuration-file-path :
+    description: 'Path to the release note generator configuration file. Fore more information, please refer to: https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes'
+    required: false
+    default: ''
+
+  github-release-name:
+    description: The name of the GitHub Release. If `github-release-generate-notes` is set to true, then this parameter will override the automatically generated content.
+    required: false
+    default: ''
+
+  github-release-body:
+    description: The body of the GitHub Release. If `github-release-generate-notes` is set to true, then this parameter will override the automatically generated content.
+    required: false
+    default: ''
+
+  github-release-draft:
+    description: If true, the new GitHub Release will be created as a draft.
+    required: false
+    default: 'false'
+
+  github-release-prerelease:
+    description: If true, the new GitHub Release will be created as a pre-release.
+    required: false
+    default: 'false'
+
+  github-release-discussion-category-name :
+    description: If set, the new GitHub Release will be associated to the given discussion category name.
+    required: false
+    default: ''
+
+  github-release-make-latest:
+    description: If true, the new GitHub Release will be marked as the latest release.
+    required: false
+    default: 'true'
+
+  github-release-assets:
+    description: Semicolon-separated list of globstar patterns for uploading files to the GitHub Release.
+    required: false
+    default: ''
+
+  #######################
+  ### Drop In Scripts ###
+  #######################
+
+  drop-in-scripts:
+    description: If true, the action will execute any drop-in scripts found in the drop-in directory.
+    required: false
+    default: 'true'
+
+  drop-in-dir:
+    description: The drop-in directory. Note that it must NOT contain any scripts directly, only sub-directories representing the steps of execution.
+    required: false
+    default: semver-action.d/
+
+  drop-in-timeout:
+    description: Timeout for each drop-in script execution.
+    required: false
+    default: ''
+
+  drop-in-script-check-exit-code:
+    description: If true and one of the drop-in script returns a non-zero exit code, the action will fail.
+    required: false
+    default: 'true'
+
+  pass-github-token-to-drop-in-scripts:
+    description: If true, the given value of `github-token` will be passed to the drop-in scripts.
+    required: false
+    default: 'false'
+
+  ###############
+  ### Summary ###
+  ###############
+
+  write-job-summary:
+    description: If true, the action will write a summary to the job to indicate what actions have been performed.
+    required: false
+    default: 'false'
+
+  ##############
+  ### GitHub ###
+  ##############
+
+  github-base-api-url:
+    description: The base API URL of the GitHub instance.
+    required: false
+    default: https://api.github.com/
+
+  github-token:
+    description: Optional GitHub token to use when sending requests to the GitHub REST API. If none is specified, the default `GITHUB_TOKEN` will be used.
+    required: false
+    default: ''
+
+  github-owner-repo:
+    description: The current repository name formatted as "owner/repo". If not specified, it will default to `GITHUB_REPOSITORY`.
+    required: false
+    default: ''
+
+outputs:
+
+  ###############
+  ### Version ###
+  ###############
+
+  old-version:
+    description: The older version detected before bumping or overwriting it. If `action` is set to `nothing`, then it will be the same as `new-version`. It is empty, it means that there was no version before.
+    value: ${{ steps.semver.outputs.old-version }}
+
+  old-version-major:
+    description: The older version major detected before bumping or overwriting it. If `action` is set to `nothing`, then it will be the same as `new-version-major`. If it is empty, it means that there was no version before.
+    value: ${{ steps.semver.outputs.old-version-major }}
+
+  old-version-minor:
+    description: The older version minor detected before bumping or overwriting it. If `action` is set to `nothing`, then it will be the same as `new-version-minor`. If it is empty, it means that there was no version before.
+    value: ${{ steps.semver.outputs.old-version-minor }}
+
+  old-version-patch:
+    description: The older version patch detected before bumping or overwriting it. If `action` is set to `nothing`, then it will be the same as `new-version-patch`. If it is empty, it means that there was no version before.
+    value: ${{ steps.semver.outputs.old-version-patch }}
+
+  old-version-prerelease:
+    description: The older version prerelease detected before bumping or overwriting it. If `action` is set to `nothing`, then it will be the same as `new-version-prerelease`. If it is empty, it means that there was no version before, or no pre-release in the previous version.
+    value: ${{ steps.semver.outputs.old-version-prerelease }}
+
+  old-version-build:
+    description: The older version build detected before bumping or overwriting it. If `action` is set to `nothing`, then it will be the same as `new-version-build`. If it is empty, it means that there was no version before, or no pre-release in the previous version.
+    value: ${{ steps.semver.outputs.old-version-build }}
+
+  old-version-commit-hash:
+    description: The commit hash where the older version has been generated.
+    value: ${{ steps.semver.outputs.old-version-commit-hash }}
+
+  new-version:
+    description: The new version after bumping or overwriting it. If `action` is set to `nothing`, then it will be the same as `old-version`.
+    value: ${{ steps.semver.outputs.old-version }}
+
+  new-version-major:
+    description: The new version major after bumping or overwriting it. If `action` is set to `nothing`, then it will be the same as `old-version-major`.
+    value: ${{ steps.semver.outputs.old-version-major }}
+
+  new-version-minor:
+    description: The new version minor after bumping or overwriting it. If `action` is set to `nothing`, then it will be the same as `old-version-minor`.
+    value: ${{ steps.semver.outputs.old-version-minor }}
+
+  new-version-patch:
+    description: The new version patch after bumping or overwriting it. If `action` is set to `nothing`, then it will be the same as `old-version-patch`.
+    value: ${{ steps.semver.outputs.old-version-patch }}
+
+  new-version-prerelease:
+    description: The new version prerelease after bumping or overwriting it. If `action` is set to `nothing`, then it will be the same as `old-version-prerelease`.
+    value: ${{ steps.semver.outputs.old-version-prerelease }}
+
+  new-version-build:
+    description: The new version build after bumping or overwriting it. If `action` is set to `nothing`, then it will be the same as `old-version-build`.
+    value: ${{ steps.semver.outputs.old-version-build }}
+
+  new-version-commit-hash:
+    description: The commit hash where the new version has been generated. It also indicates the commit hash of the new git tag (if input `create-git-tag` is true) and of the new GitHub Release (if input `create-github-release` is true).
+    value: ${{ steps.semver.outputs.new-version-commit-hash }}
+
+  ######################
+  ### GitHub Release ###
+  ######################
+
+  github-release-json:
+    description: 'The JSON representation of the GitHub Release, as specified in the GitHub REST API, if created. For more information, please refer to: https://docs.github.com/en/rest/releases/releases?apiVersion=2026-03-10#get-a-release'
+    value: ${{ steps.semver.outputs.github-release-json }}
+
+  github-release-id:
+    description: The ID of the new GitHub Release, if created.
+    value: ${{ steps.semver.outputs.github-release-id }}
+
+  github-release-name:
+    description: The name of the new GitHub Release, if created.
+    value: ${{ steps.semver.outputs.github-release-name }}
+
+  github-release-body:
+    description: The body of the new GitHub Release, if created.
+    value: ${{ steps.semver.outputs.github-release-body }}
+
+  github-release-tag-name:
+    description: The tag-name associated to the new GitHub Release, if created. It should be the same as the input `git-tag-format`.
+    value: ${{ steps.semver.outputs.github-release-tag-name }}
+
+  github-release-target-committish:
+    description: The commit hash associated to the new GitHub Release, if created. It should be the same as the output `new-version-commit-hash`.
+    value: ${{ steps.semver.outputs.github-release-target-committish }}
+
+  github-release-draft:
+    description: Indicates if the new GitHub Release is a draft, if created. It should be the same as the input `github-release-draft`.
+    value: ${{ steps.semver.outputs.github-release-draft }}
+
+  github-release-prerelease:
+    description: Indicates if the new GitHub Release is a pre-release, if created. It should be the same as the input `github-release-prerelease`.
+    value: ${{ steps.semver.outputs.github-release-prerelease }}
+
+  github-release-author-name:
+    description: The author name of the new GitHub Release, if created.
+    value: ${{ steps.semver.outputs.github-release-author-name }}
+
+  github-release-author-email:
+    description: The author email of the new GitHub Release, if created.
+    value: ${{ steps.semver.outputs.github-release-author-email }}
+
+  github-release-url:
+    description: The API URL of the new GitHub Release, if created.
+    value: ${{ steps.semver.outputs.github-release-url }}
+
+  github-release-upload-url:
+    description: The upload URL of the new GitHub Release, if created. It is useful to upload assets.
+    value: ${{ steps.semver.outputs.github-release-url }}
+
+  github-release-html-url:
+    description: The HTML URL of the new GitHub Release for users, if created.
+    value: ${{ steps.semver.outputs.github-release-html-url }}
+
+  github-release-tarball-url:
+    description: The tarball URL of the new GitHub Release to download the source code as tar file, if created.
+    value: ${{ steps.semver.outputs.github-release-tarball-url }}
+
+  github-release-zipball-url:
+    description: The zipball URL of the new GitHub Release to download the source code as zip file, if created.
+    value: ${{ steps.semver.outputs.github-release-zipball-url }}
+
+  github-release-created-at:
+    description: The creation date and time of the new GitHub Release, if created.
+    value: ${{ steps.semver.outputs.github-release-created-at }}
+
+  github-release-published-at:
+    description: The publication date and time of the new GitHub Release, if created.
+    value: ${{ steps.semver.outputs.github-release-published-at }}
+
+  github-release-num-assets:
+    description: The total number of assets available so far in the new GitHub Release, if created.
+    value: ${{ steps.semver.outputs.github-release-num-assets }}
+
+runs:
+  using: composite
+  steps:
+
+    - name: SemVer
+      id: semver
+      shell: bash --noprofile --norc -euo pipefail {0}
+      env:
+        # Version
+        action: ${{ inputs.action }}
+        level: ${{ inputs.level }}
+        overwrite: ${{ inputs.overwrite }}
+        first_version: ${{ inputs.first-version }}
+        dry_run: ${{ inputs.dry-run }}
+
+        # Version Source
+        version_source: ${{ inputs.version-source }}
+        version_source_tags_semver_pattern: ${{ inputs.version-source-tags-semver-pattern }}
+        version_source_file: ${{ inputs.version-source-file }}
+        version_source_value: ${{ inputs.version-source-value }}
+
+        # Node Package
+        update_package_json: ${{ inputs.update-package-json }}
+        package_json_path: ${{ inputs.package-json-path }}
+
+        # Git Commit
+        git_commit_changes: ${{ inputs.git-commit-changes }}
+        git_commit_title: ${{ inputs.git-commit-title }}
+        git_commit_description: ${{ inputs.git-commit-description }}
+        git_commit_add_paths: ${{ inputs.git-commit-add-paths }}
+        git_commit_skip_hooks: ${{ inputs.git-commit-skip-hooks }}
+        git_commit_push: ${{ inputs.git-commit-push }}
+
+        # Git Tag
+        create_git_tag: ${{ inputs.create-git-tag }}
+        git_tag_force_creation: ${{ inputs.git-tag-force-creation }}
+        git_tag_format: ${{ inputs.git-tag-format }}
+        git_tag_message: ${{ inputs.git-tag-message }}
+        git_tag_push: ${{ inputs.git-tag-push }}
+
+        # GitHub Release
+        create_github_release: ${{ inputs.create-github-release }}
+        github_release_force_creation: ${{ inputs.github-release-force-creation }}
+        github_release_generate_notes: ${{ inputs.github-release-generate-notes }}
+        github_release_generate_notes_previous_tag_name: ${{ inputs.github-release-generate-notes-previous-tag-name }}
+        github_release_generate_notes_configuration_file_path: ${{ inputs.github-release-generate-notes-configuration-file-path }}
+        github_release_name: ${{ inputs.github-release-name }}
+        github_release_body: ${{ inputs.github-release-body }}
+        github_release_draft: ${{ inputs.github-release-draft }}
+        github_release_prerelease: ${{ inputs.github-release-prerelease }}
+        github_release_discussion_category_name: ${{ inputs.github-release-discussion-category-name }}
+        github_release_make_latest: ${{ inputs.github-release-make-latest }}
+        github_release_assets: ${{ inputs.github-release-assets }}
+
+        # Drop In Scripts
+        drop_in_scripts: ${{ inputs.drop-in-scripts }}
+        drop_in_dir: ${{ inputs.drop-in-dir }}
+        drop_in_timeout: ${{ inputs.drop-in-timeout }}
+        drop_in_script_check_exit_code: ${{ inputs.drop-in-script-check-exit-code }}
+        pass_github_token_to_drop_in_scripts: ${{ inputs.pass-github-token-to-drop-in-scripts }}
+
+        # Summary
+        write_job_summary: ${{ inputs.write-job-summary }}
+
+        # GitHub
+        github_base_api_url: ${{ inputs.github-base-api-url }}
+        github_token: ${{ inputs.github-token }}
+        github_owner_repo: ${{ inputs.github-owner-repo }}
+      run: | # shell
+        #!/bin/bash
+
+        echo "old-version=$old_version" >> "$GITHUB_OUTPUT"
+        echo "old-version-major=$old_version_major" >> "$GITHUB_OUTPUT"
+        echo "old-version-minor=$old_version_minor" >> "$GITHUB_OUTPUT"
+        echo "old-version-patch=$old_version_patch" >> "$GITHUB_OUTPUT"
+        echo "old-version-prerelease=$old_version_prerelease" >> "$GITHUB_OUTPUT"
+        echo "old-version-build=$old_version_build" >> "$GITHUB_OUTPUT"
+        echo "old-version-commit-hash=$old_version_commit_hash" >> "$GITHUB_OUTPUT"
+        echo "new-version=$new_version" >> "$GITHUB_OUTPUT"
+        echo "new-version-major=$new_version_major" >> "$GITHUB_OUTPUT"
+        echo "new-version-minor=$new_version_minor" >> "$GITHUB_OUTPUT"
+        echo "new-version-patch=$new_version_patch" >> "$GITHUB_OUTPUT"
+        echo "new-version-prerelease=$new_version_prerelease" >> "$GITHUB_OUTPUT"
+        echo "new-version-build=$new_version_build" >> "$GITHUB_OUTPUT"
+        echo "new-version-commit-hash=$new_version_commit_hash" >> "$GITHUB_OUTPUT"
+        echo "github-release-json=$github_release_json" >> "$GITHUB_OUTPUT"
+        echo "github-release-id=$github_release_id" >> "$GITHUB_OUTPUT"
+        echo "github-release-name=$github_release_name" >> "$GITHUB_OUTPUT"
+        echo "github-release-body=$github_release_body" >> "$GITHUB_OUTPUT"
+        echo "github-release-tag-name=$github_release_tag_name" >> "$GITHUB_OUTPUT"
+        echo "github-release-target-committish=$github_release_target_committish" >> "$GITHUB_OUTPUT"
+        echo "github-release-draft=$github_release_draft" >> "$GITHUB_OUTPUT"
+        echo "github-release-prerelease=$github_release_prerelease" >> "$GITHUB_OUTPUT"
+        echo "github-release-author-name=$github_release_author_name" >> "$GITHUB_OUTPUT"
+        echo "github-release-author-email=$github_release_author_email" >> "$GITHUB_OUTPUT"
+        echo "github-release-url=$github_release_url" >> "$GITHUB_OUTPUT"
+        echo "github-release-upload-url=$github_release_upload_url" >> "$GITHUB_OUTPUT"
+        echo "github-release-html-url=$github_release_html_url" >> "$GITHUB_OUTPUT"
+        echo "github-release-tarball-url=$github_release_tarball_url" >> "$GITHUB_OUTPUT"
+        echo "github-release-zipball-url=$github_release_zipball_url" >> "$GITHUB_OUTPUT"
+        echo "github-release-created-at=$github_release_created_at" >> "$GITHUB_OUTPUT"
+        echo "github-release-published-at=$github_release_published_at" >> "$GITHUB_OUTPUT"
+        echo "github-release-num-assets=$github_release_num_assets" >> "$GITHUB_OUTPUT"
